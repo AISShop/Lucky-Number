@@ -9,3 +9,6 @@
 .s-available{background:#e4f5e9;color:#20743e}.s-reserved{background:#fff3d7;color:#916300}.s-sold{background:#e9edff;color:#3d4c9a}.s-archived{background:#fde8e8;color:#a33}
 #ownerPanel{margin-bottom:20px}
 button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Respect the HTML hidden attribute for screen transitions. */
+[hidden]{display:none!important}
