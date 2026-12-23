@@ -16,7 +16,7 @@ const status=r=>r.status==='archived'||r.expires_at<today()?'archived':r.status;
 const invoke=async body=>{const {data,error}=await sb.functions.invoke('manage-location',{body});if(error)throw error; if(data?.error)throw new Error(data.error);return data};
 function loginEmail(value){const v=value.trim().toLowerCase();return v==='owner'?'owner@lucky.ais-shop.local':v+'@lucky.ais-shop.local'}
 async function showApp(){
- const {data:{user:u}}=await sb.auth.getUser(); if(!u)return; user=u; owner=u.app_metadata?.role==='owner';
+ const {data:{user:u}}=await sb.auth.getUser(); if(!u)return; user=u; owner=u.app_metadata?.role==='owner' || u.email?.toLowerCase()==='owner@lucky.ais-shop.local';
  if(!owner){const {data,error}=await sb.from('user_profiles').select('location_id,display_name,locations(id,code,name,is_active)').eq('user_id',u.id).single();if(error||!data?.locations?.is_active){await sb.auth.signOut();throw new Error('ไม่พบ Location หรือ Location ถูกปิดใช้งาน');}profile=data;location=data.locations;}
  $('loginScreen').hidden=true;$('appScreen').hidden=false;$('ownerPanel').hidden=!owner;
  $('whoami').textContent=owner?'SYSTEM OWNER':location?.name||'AIS SHOP';
