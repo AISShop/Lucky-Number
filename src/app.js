@@ -82,11 +82,14 @@ $('csvInput').addEventListener('change',async e=>{
   parsed.forEach((cols,index)=>{
    const o=Object.fromEntries(h.map((k,i)=>[k,(cols[i]??'').trim()]));
    const line=index+2;
-   if(!/^0[0-9]{9}$/.test(o.phone||'')){invalid.push('แถว '+line+': หมายเลขโทรศัพท์ต้องมี 10 หลักและขึ้นต้นด้วย 0');return}
+   let phone=String(o.phone??'').trim().replace(/^['"]|['"]$/g,'').replace(/[\\s-]/g,'');
+   // Excel may remove the leading zero when a phone number is treated as numeric.
+   if(/^\\d{9}$/.test(phone)) phone='0'+phone;
+   if(!/^0[0-9]{9}$/.test(phone)){invalid.push('แถว '+line+': หมายเลขโทรศัพท์ต้องมี 10 หลักและขึ้นต้นด้วย 0 (ค่าที่อ่านได้: '+(phone||'ว่าง')+')');return}
    if(!o.expires_at||!/^(\d{4})-(\d{2})-(\d{2})$/.test(o.expires_at)){invalid.push('แถว '+line+': วันหมดอายุต้องเป็น YYYY-MM-DD');return}
    const st=o.status||'available';
    if(!['available','reserved','sold','archived'].includes(st)){invalid.push('แถว '+line+': สถานะไม่ถูกต้อง');return}
-   batch.push({branch:location.name,location_id:location.id,number_name:o.number_name||'',phone:o.phone,package_price:Number(o.package_price||0),contract_months:Number(o.contract_months||0),price:Number(o.price||0),batch_start:o.batch_start||today(),expires_at:o.expires_at,status:st});
+   batch.push({branch:location.name,location_id:location.id,number_name:o.number_name||'',phone,package_price:Number(o.package_price||0),contract_months:Number(o.contract_months||0),price:Number(o.price||0),batch_start:o.batch_start||today(),expires_at:o.expires_at,status:st});
   });
   if(invalid.length)throw new Error('พบข้อมูลไม่ถูกต้อง '+invalid.length+' รายการ\n'+invalid.slice(0,8).join('\n'));
   if(!batch.length)throw new Error('ไม่พบรายการเบอร์ที่นำเข้าได้');
