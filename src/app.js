@@ -100,4 +100,18 @@ $('csvInput').addEventListener('change',async e=>{
  }catch(err){console.error('CSV import failed:',err);alert('นำเข้า CSV ไม่สำเร็จ\n'+(err?.message||String(err)))}
  finally{input.value='';if(importLabel){importLabel.textContent=originalText;importLabel.style.pointerEvents=''}}
 });
-try{const {data:{session}}=await sb.auth.getSession();if(session)await showApp()}catch(e){console.warn(e)}
+
+$('aiAnalyzeBtn').onclick=async()=>{
+ const btn=$('aiAnalyzeBtn'),query=$('aiQuery').value.trim();
+ if(!query)return alert('กรุณาระบุความต้องการ เช่น ค้าขาย การเงิน หรือการงาน');
+ btn.disabled=true;btn.textContent='กำลังวิเคราะห์...';$('aiStatus').textContent='กำลังอ่านคลังเบอร์และตรวจสอบคู่เลขจากฐานความรู้';$('aiResults').innerHTML='';
+ try{
+  const {data,error}=await sb.functions.invoke('lucky-number-analyze',{body:{query}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  $('aiStatus').textContent='พบเบอร์พร้อมจำหน่าย '+data.total_available+' เบอร์ • มีกฎคู่เลขที่ผ่านการตรวจสอบ '+data.knowledge_rules+' รายการ';
+  if(data.knowledge_warning)$('aiStatus').textContent+=' • '+data.knowledge_warning;
+  $('aiResults').innerHTML=(data.results||[]).map((r,i)=>'<article class="ai-result"><div class="ai-rank">#'+(i+1)+'</div><div class="ai-main"><b class="ai-phone">'+esc(r.phone)+'</b><span>'+esc(r.branch)+' • '+esc(r.number_name)+'</span><small>คู่เลข: '+r.pairs.map(p=>p.pair).join(' – ')+'</small><small>คู่เลขมีข้อมูลอ้างอิง '+r.knowledge_coverage+'%</small><details><summary>ดูคะแนนและความหมายรายคู่</summary>'+r.pairs.map(p=>'<p><b>'+p.pair+'</b> (ตำแหน่ง '+p.position+') : '+(p.meanings.length?p.meanings.map(m=>esc(m.meaning)+' ['+esc(m.school)+']').join(' / '):'ยังไม่มีข้อมูลอ้างอิงที่ยืนยัน')+'</p>').join('')+'</details></div><div class="ai-score"><b>'+r.score+'</b><small>คะแนน</small><span>'+money(r.price)+'</span></div></article>').join('')||'<div class="empty">ไม่พบเบอร์ที่พร้อมจำหน่าย</div>';
+ }catch(err){console.error(err);$('aiStatus').textContent='วิเคราะห์ไม่สำเร็จ: '+(err.message||String(err))}
+ finally{btn.disabled=false;btn.textContent='วิเคราะห์และจัดอันดับ Top 10'}
+};
+\ntry{const {data:{session}}=await sb.auth.getSession();if(session)await showApp()}catch(e){console.warn(e)}
