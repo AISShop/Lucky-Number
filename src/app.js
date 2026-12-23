@@ -49,8 +49,52 @@ $('locationForm').onsubmit=async e=>{e.preventDefault();try{const id=$('location
 $('locationsRows').onclick=async e=>{const edit=e.target.dataset.locEdit,del=e.target.dataset.locDelete,reset=e.target.dataset.locReset;if(edit){const l=locations.find(x=>x.id===edit);$('locationId').value=l.id;$('locationCode').value=l.code;$('locationName').value=l.name;$('locationTitle').textContent='แก้ไข Location';$('initialPasswordWrap').hidden=true;$('initialPassword').required=false;$('locationDialog').showModal()}if(reset){const p=prompt('กำหนด Default Password ใหม่ (อย่างน้อย 10 ตัวอักษร)');if(p)try{await invoke({action:'reset_password',id:reset,password:p});alert('Reset Password สำเร็จ')}catch(err){alert(err.message)}}if(del){const l=locations.find(x=>x.id===del);if(confirm('ยืนยันลบ Location '+l.name+'? บัญชีจะถูกลบ แต่ประวัติเบอร์จะคงไว้โดยไม่ผูกกับ Location'))try{await invoke({action:'delete',id:del});await refresh()}catch(err){alert(err.message)}}};
 const headers=['branch','number_name','phone','package_price','contract_months','price','batch_start','expires_at','status'];
 const makeCsv=rows=>[headers.join(','),...rows.map(r=>headers.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');
-function download(name,content){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function download(name,content){const a=document.createElement('a');const url=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function parseCsv(text){
+ const out=[];let row=[],value='',quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(ch==='"'&&quoted&&text[i+1]==='"'){value+='"';i++}
+  else if(ch==='"'){quoted=!quoted}
+  else if(ch===','&&!quoted){row.push(value);value=''}
+  else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(value);if(row.some(v=>v.trim()!==''))out.push(row);row=[];value=''}
+  else value+=ch;
+ }
+ if(value.length||row.length){row.push(value);if(row.some(v=>v.trim()!==''))out.push(row)}
+ return out;
+}
 $('templateBtn').onclick=()=>download('AIS-Lucky-Number-Template.csv',makeCsv([{branch:location?.name||'AIS Shop',number_name:'เบอร์เศรษฐี',phone:'0812345678',package_price:499,contract_months:12,price:1999,batch_start:today(),expires_at:plus(today(),30),status:'available'}]));
 $('exportBtn').onclick=()=>download('AIS-Lucky-Number-Export.csv',makeCsv(records));
-$('csvInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;const lines=(await file.text()).replace(/^\ufeff/,'').trim().split(/\r?\n/);const parse=line=>{const a=[];let v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){a.push(v);v=''}else v+=c}a.push(v);return a};const h=parse(lines.shift()).map(x=>x.trim());const batch=[];for(const line of lines){const o=Object.fromEntries(h.map((k,i)=>[k,parse(line)[i]??'']));if(!/^0[0-9]{9}$/.test(o.phone)||!o.expires_at)continue;batch.push({branch:location.name,location_id:location.id,number_name:o.number_name||'',phone:o.phone,package_price:Number(o.package_price||0),contract_months:Number(o.contract_months||0),price:Number(o.price||0),batch_start:o.batch_start||today(),expires_at:o.expires_at,status:'available'})}if(batch.length){const {error}=await sb.from('lucky_numbers').insert(batch);if(error)alert(error.message);else{alert('นำเข้าสำเร็จ '+batch.length+' รายการ');await loadNumbers()}}e.target.value=''};
+$('csvInput').addEventListener('change',async e=>{
+ const input=e.target,file=input.files?.[0];if(!file)return;
+ const importLabel=document.querySelector('label[for="csvInput"]');
+ const originalText=importLabel?.textContent||'Import CSV';
+ if(!location?.id){alert('ไม่พบ Location ของผู้ใช้ กรุณาออกจากระบบแล้วเข้าสู่ระบบสาขาอีกครั้ง');input.value='';return}
+ try{
+  if(importLabel){importLabel.textContent='กำลังนำเข้า...';importLabel.style.pointerEvents='none'}
+  const raw=(await file.text()).replace(/^\uFEFF/,'');
+  const parsed=parseCsv(raw);
+  if(parsed.length<2)throw new Error('ไฟล์ไม่มีข้อมูล หรือมีเฉพาะหัวตาราง');
+  const h=parsed.shift().map(x=>x.trim().toLowerCase());
+  const required=['number_name','phone','package_price','contract_months','price','batch_start','expires_at'];
+  const missing=required.filter(k=>!h.includes(k));
+  if(missing.length)throw new Error('หัวคอลัมน์ไม่ครบ: '+missing.join(', ')+' กรุณาดาวน์โหลด Template ล่าสุด');
+  const batch=[],invalid=[];
+  parsed.forEach((cols,index)=>{
+   const o=Object.fromEntries(h.map((k,i)=>[k,(cols[i]??'').trim()]));
+   const line=index+2;
+   if(!/^0[0-9]{9}$/.test(o.phone||'')){invalid.push('แถว '+line+': หมายเลขโทรศัพท์ต้องมี 10 หลักและขึ้นต้นด้วย 0');return}
+   if(!o.expires_at||!/^(\d{4})-(\d{2})-(\d{2})$/.test(o.expires_at)){invalid.push('แถว '+line+': วันหมดอายุต้องเป็น YYYY-MM-DD');return}
+   const st=o.status||'available';
+   if(!['available','reserved','sold','archived'].includes(st)){invalid.push('แถว '+line+': สถานะไม่ถูกต้อง');return}
+   batch.push({branch:location.name,location_id:location.id,number_name:o.number_name||'',phone:o.phone,package_price:Number(o.package_price||0),contract_months:Number(o.contract_months||0),price:Number(o.price||0),batch_start:o.batch_start||today(),expires_at:o.expires_at,status:st});
+  });
+  if(invalid.length)throw new Error('พบข้อมูลไม่ถูกต้อง '+invalid.length+' รายการ\n'+invalid.slice(0,8).join('\n'));
+  if(!batch.length)throw new Error('ไม่พบรายการเบอร์ที่นำเข้าได้');
+  const {data,error}=await sb.from('lucky_numbers').insert(batch).select('id,phone');
+  if(error)throw error;
+  await loadNumbers();
+  alert('นำเข้าสำเร็จ '+(data?.length??batch.length)+' รายการ จากไฟล์ '+file.name);
+ }catch(err){console.error('CSV import failed:',err);alert('นำเข้า CSV ไม่สำเร็จ\n'+(err?.message||String(err)))}
+ finally{input.value='';if(importLabel){importLabel.textContent=originalText;importLabel.style.pointerEvents=''}}
+});
 try{const {data:{session}}=await sb.auth.getSession();if(session)await showApp()}catch(e){console.warn(e)}
