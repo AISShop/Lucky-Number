@@ -114,4 +114,4 @@ $('aiAnalyzeBtn').onclick=async()=>{
  }catch(err){console.error(err);$('aiStatus').textContent='วิเคราะห์ไม่สำเร็จ: '+(err.message||String(err))}
  finally{btn.disabled=false;btn.textContent='วิเคราะห์และจัดอันดับ Top 10'}
 };
-\ntry{const {data:{session}}=await sb.auth.getSession();if(session)await showApp()}catch(e){console.warn(e)}
+try{const {data:{session}}=await sb.auth.getSession();if(session)await showApp()}catch(e){console.warn(e)}
