@@ -82,9 +82,9 @@ $('csvInput').addEventListener('change',async e=>{
   parsed.forEach((cols,index)=>{
    const o=Object.fromEntries(h.map((k,i)=>[k,(cols[i]??'').trim()]));
    const line=index+2;
-   let phone=String(o.phone??'').trim().replace(/^['"]|['"]$/g,'').replace(/[\\s-]/g,'');
+   let phone=String(o.phone??'').trim().replace(/^['"]|['"]$/g,'').replace(/[\s-]/g,'');
    // Excel may remove the leading zero when a phone number is treated as numeric.
-   if(/^\\d{9}$/.test(phone)) phone='0'+phone;
+   if(/^\d{9}$/.test(phone)) phone='0'+phone;
    if(!/^0[0-9]{9}$/.test(phone)){invalid.push('แถว '+line+': หมายเลขโทรศัพท์ต้องมี 10 หลักและขึ้นต้นด้วย 0 (ค่าที่อ่านได้: '+(phone||'ว่าง')+')');return}
    if(!o.expires_at||!/^(\d{4})-(\d{2})-(\d{2})$/.test(o.expires_at)){invalid.push('แถว '+line+': วันหมดอายุต้องเป็น YYYY-MM-DD');return}
    const st=o.status||'available';
