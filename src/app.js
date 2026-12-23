@@ -1,5 +1,10 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 const $=id=>document.getElementById(id);
+if(!SUPABASE_URL || !SUPABASE_ANON_KEY){
+  $('loginError').textContent='ระบบยังรอการเชื่อมต่อ Supabase Singapore: ตั้งค่า Project URL และ Publishable Key ก่อนเปิดใช้งาน';
+  $('loginForm').querySelector('button[type="submit"]').disabled=true;
+  throw new Error('Supabase project configuration is missing');
+}
 const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.49.1');
 const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let user=null, profile=null, owner=false, location=null, records=[], locations=[];
